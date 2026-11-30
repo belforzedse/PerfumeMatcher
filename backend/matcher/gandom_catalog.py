@@ -3,7 +3,7 @@ import time
 import httpx
 
 from api.models import Perfume
-from api.product_parser import parse_short_description
+from api.product_parser import parse_short_description, detect_gender
 from api.woocommerce import WooCommerceClient
 
 
@@ -37,6 +37,16 @@ def load_gandom_perfumes():
                 continue
 
             info = parse_short_description(html)
+
+            if not info["gender"]:
+                categories = " ".join(
+                    category.get("name", "")
+                    for category in product.get("categories", [])
+                )
+                info["gender"] = (
+                    detect_gender(categories)
+                    or detect_gender(product.get("name", ""))
+                )
 
             if not info["all_notes"] and not info["family"]:
                 continue

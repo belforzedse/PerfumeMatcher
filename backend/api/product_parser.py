@@ -1,5 +1,4 @@
-
-import re
+﻿import re
 from html.parser import HTMLParser
 
 
@@ -65,6 +64,46 @@ def split_notes(value):
     ]
 
 
+def detect_gender(text):
+    text = (
+        str(text or "")
+        .replace("ي", "ی")
+        .replace("ك", "ک")
+        .replace("\u200c", " ")
+        .lower()
+    )
+
+    female = (
+        "زن" in text
+        or "خانم" in text
+        or "بانوان" in text
+        or bool(re.search(r"\b(female|women|woman)\b", text))
+    )
+
+    male = (
+        "مرد" in text
+        or "آقا" in text
+        or bool(re.search(r"\b(male|men|man)\b", text))
+    )
+
+    if (
+        "یونیسکس" in text
+        or "یونی سکس" in text
+        or "unisex" in text
+        or "مشترک" in text
+        or (female and male)
+    ):
+        return "unisex"
+
+    if female:
+        return "female"
+
+    if male:
+        return "male"
+
+    return None
+
+
 def parse_short_description(html):
     parser = ProductHTMLParser()
     parser.feed(html or "")
@@ -75,16 +114,13 @@ def parse_short_description(html):
     middle = split_notes(data.get("اسانس میانی"))
     base = split_notes(data.get("اسانس پایه"))
 
-    suitable = data.get("مناسب برای", "")
+    suitable = " ".join(
+        str(value)
+        for key, value in data.items()
+        if "مناسب" in key or "جنسیت" in key
+    )
 
-    if "خانم" in suitable or "زن" in suitable:
-        gender = "female"
-    elif "آقا" in suitable or "مرد" in suitable:
-        gender = "male"
-    elif "یونیسکس" in suitable or "مشترک" in suitable:
-        gender = "unisex"
-    else:
-        gender = None
+    gender = detect_gender(suitable)
 
     return {
         "brand": data.get("برند", ""),
